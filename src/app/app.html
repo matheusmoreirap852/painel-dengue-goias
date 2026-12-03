@@ -1,0 +1,149 @@
+<main class="painel">
+  <header class="topo">
+    <p class="selo">Projeto de teste · dados abertos</p>
+    <h1>Dengue em Goiás por município</h1>
+
+    @if (painel.totalDoAno(); as t) {
+      <p class="lede">
+        Em <b>{{ t.ano }}</b>, Goiás teve <b>{{ t.confirmados | number: '1.0-0' }}</b> casos confirmados de dengue,
+        <b>{{ t.incidencia | number: '1.1-1' }}</b> por 100 mil habitantes.
+        @if (painel.municipiosDoAno()[0]; as top) {
+          A maior incidência foi em <b>{{ top.municipio }}</b>, com
+          <b>{{ top.incidencia | number: '1.1-1' }}</b> casos por 100 mil.
+        }
+      </p>
+    }
+
+    <div class="controles">
+      <label>
+        Ano epidemiológico
+        <select (change)="escolherAno($any($event.target).value)" [disabled]="painel.carregando()">
+          @for (ano of painel.anos(); track ano) {
+            <option [value]="ano" [selected]="ano === painel.anoSelecionado()">{{ ano }}</option>
+          }
+        </select>
+      </label>
+    </div>
+    <p class="fonte">
+      Casos: SES-GO (Portal de Dados Abertos de Goiás)@if (painel.atualizadoEm(); as d) {, cópia de {{ d | date: 'dd/MM/yyyy' }}}.
+      Municípios, regiões, população (Censo 2022) e mapa: API do IBGE, consultada ao vivo.
+    </p>
+  </header>
+
+  @if (painel.erro(); as erro) {
+    <div class="aviso" role="alert">
+      {{ erro }} <button type="button" (click)="painel.carregar()">Tentar de novo</button>
+    </div>
+  } @else if (painel.carregando()) {
+    <div class="carregando" aria-live="polite">Carregando dados do IBGE e da SES-GO…</div>
+  } @else {
+    @if (painel.totalDoAno(); as t) {
+      <section class="kpis">
+        <div class="card">
+          <span class="rotulo">Casos confirmados</span>
+          <span class="valor">{{ t.confirmados | number: '1.0-0' }}</span>
+          <span class="sub">
+            @if (t.variacaoPct !== null) {
+              <span [class.ruim]="t.variacaoPct > 0" [class.bom]="t.variacaoPct <= 0">{{ t.variacaoPct > 0 ? '+' : '' }}{{ t.variacaoPct | number: '1.1-1' }}%</span>
+              contra {{ t.ano - 1 }}
+            } @else {
+              primeiro ano da série
+            }
+          </span>
+        </div>
+        <div class="card">
+          <span class="rotulo">Incidência por 100 mil hab.</span>
+          <span class="valor">{{ t.incidencia | number: '1.1-1' }}</span>
+          <span class="sub">confirmados ÷ população 2022</span>
+        </div>
+        <div class="card">
+          <span class="rotulo">Notificações</span>
+          <span class="valor">{{ t.notificados | number: '1.0-0' }}</span>
+          <span class="sub">inclui descartados e inconclusivos</span>
+        </div>
+        <div class="card">
+          <span class="rotulo">Com sinais de alarme ou grave</span>
+          <span class="valor">{{ t.graves | number: '1.0-0' }}</span>
+          <span class="sub">dos casos confirmados</span>
+        </div>
+        <div class="card">
+          <span class="rotulo">Óbitos por dengue</span>
+          <span class="valor">{{ t.obitos | number: '1.0-0' }}</span>
+          <span class="sub">evolução "óbito pelo agravo"</span>
+        </div>
+      </section>
+    }
+
+    <div class="grade">
+      <section class="secao">
+        <h2>Incidência por município</h2>
+        <p class="nota">Casos confirmados por 100 mil habitantes. Passe o mouse ou toque num município.</p>
+        @if (painel.malha(); as malha) {
+          <app-mapa [malha]="malha" [linhas]="painel.municipiosDoAno()" />
+        }
+      </section>
+
+      <section class="secao">
+        <h2>Incidência por região intermediária (IBGE)</h2>
+        <p class="nota">Soma dos municípios de cada região, por 100 mil habitantes.</p>
+        <div class="regioes">
+          @for (r of painel.regioesDoAno(); track r.regiao) {
+            <div>
+              <div class="reg-topo">
+                <span>{{ r.regiao }}</span>
+                <span class="num">{{ r.incidencia | number: '1.1-1' }}</span>
+              </div>
+              <div class="trilho"><div class="barra" [style.width.%]="larguraRegiao(r.incidencia)"></div></div>
+            </div>
+          }
+        </div>
+      </section>
+    </div>
+
+    <section class="secao">
+      <h2>Casos confirmados por ano em Goiás</h2>
+      <p class="nota">Clique numa barra para escolher o ano. O último ano ainda está em andamento.</p>
+      <app-serie [totais]="painel.totaisPorAno()" [anoSelecionado]="painel.anoSelecionado()"
+                 (escolherAno)="escolherAno($event)" />
+    </section>
+
+    <section class="secao">
+      <h2>Os 20 municípios com maior incidência</h2>
+      <div class="tabela-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th><th>Município</th><th>Região intermediária</th>
+              <th class="n">População 2022</th><th class="n">Confirmados</th>
+              <th class="n">Por 100 mil</th><th class="n">Óbitos</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (l of painel.municipiosDoAno().slice(0, 20); track l.codIbge; let i = $index) {
+              <tr>
+                <td>{{ i + 1 }}</td>
+                <td>{{ l.municipio }}</td>
+                <td>{{ l.regiaoIntermediaria }}</td>
+                <td class="n">{{ l.populacao | number: '1.0-0' }}</td>
+                <td class="n">{{ l.confirmados | number: '1.0-0' }}</td>
+                <td class="n">{{ l.incidencia | number: '1.1-1' }}</td>
+                <td class="n">{{ l.obitos | number: '1.0-0' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="nota">Municípios pequenos sobem no ranking com poucos casos: confira a coluna de população.</p>
+    </section>
+
+    <details class="notas">
+      <summary>Como os números são calculados</summary>
+      <ul>
+        <li><b>Confirmados</b>: notificações classificadas como "dengue", "dengue com sinais de alarme" ou "dengue grave".</li>
+        <li><b>Incidência</b>: confirmados ÷ população do Censo 2022 × 100 mil. A mesma população vale para todos os anos.</li>
+        <li><b>Município</b>: o de residência do paciente. A SES usa o código IBGE de 6 dígitos e o IBGE usa 7; o cruzamento usa os 6 primeiros.</li>
+        <li><b>Ano</b>: ano epidemiológico da notificação.</li>
+      </ul>
+    </details>
+  }
+</main>
