@@ -77,7 +77,7 @@
     <div class="grade">
       <section class="secao">
         <h2>Incidência por município</h2>
-        <p class="nota">Casos confirmados por 100 mil habitantes. Passe o mouse ou toque num município.</p>
+        <p class="nota">Casos confirmados por 100 mil habitantes, em 4 faixas. A última começa em 3/4 do percentil 95 do ano, então os valores mudam de um ano para outro. Passe o mouse ou toque num município.</p>
         @if (painel.malha(); as malha) {
           <app-mapa [malha]="malha" [linhas]="painel.municipiosDoAno()" />
         }
